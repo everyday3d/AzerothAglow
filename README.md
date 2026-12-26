@@ -8,7 +8,7 @@ boss kills and legendary loot.
 
 It comes in two parts, and you need both:
 
-- **the addon**, which shows the game's state as three tiny squares in the top-left corner
+- **the addon**, which shows the game's state as a small patch of coloured squares in the top-left corner
 - **the script**, a small Python program that reads your screen and talks to WLED
 
 ## What you need
@@ -76,6 +76,27 @@ The screen is mapped along the strip from one end to the other, so it suits a st
 straight line. A strip wrapped around the monitor won't line up with each side. The script
 reads how many lights you have from WLED.
 
+## Pick your effects in game
+
+Type `/wled` for a window of tick boxes. `/wled test` turns the strip green for five seconds.
+
+| Tick box | What the strip does |
+|----------|---------------------|
+| Cast bar | A light runs along the strip as you cast, flashes when it lands, stutters red if interrupted |
+| Breath meter | Blue water that drains while you are underwater, blinking red near the end |
+| Health and power gauges | In a fight or when hurt: health from one end, mana, rage or energy from the other |
+| Inn fireside | A warm flicker while you rest |
+| Alerts | Pulses for a whisper (pink), ready check (green), summon (purple), battleground (orange) |
+| Ghost mode | Drifting pale blue while you are a ghost, a white burst when you are back |
+| Flight paths | A light travels the strip. From the second flight on a route, it arrives when you do |
+| Mount | An orange chase that speeds up with you |
+| Target health | In a fight the strip is your enemy's health, gold below 20%. With the gauges ticked, you are on one end and the enemy on the other |
+| Enemy casting | A purple bar fills while your target casts |
+| Fight start and end | A red sweep out from the middle as you pull, a green one when you come out alive |
+| Aggro warning | An orange flash when something turns on you while you are in a group |
+
+The addon and the script have to be the same version for these.
+
 | Add to the command | What it does |
 |---|---|
 | `--reverse` | Flips the strip, if left and right come out swapped |
@@ -100,7 +121,7 @@ scanner in combat, and slow dim red breathing while you are dead.
 ## If nothing happens
 
 - **"WLED not reachable"**: the address is wrong, or the strip is on another network.
-- **Nothing is printed and nothing changes**: the script can't see the three squares. Run
+- **Nothing is printed and nothing changes**: the script can't see the coloured squares. Run
   the game full screen or maximised on your main monitor, with the UI showing.
 - **`py` is not recognised**: install Python again from python.org.
 

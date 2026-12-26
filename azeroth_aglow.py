@@ -6,7 +6,7 @@ By default the strip mirrors the colours on screen, left to right, and game even
 take it over. --effects uses a zone colour and WLED effects instead. --reverse
 flips the strip if left and right come out swapped.
 """
-import json, socket, sys, time, urllib.request
+import json, math, socket, sys, time, urllib.request
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 HOST = ARGS[0] if ARGS else "wled.local"
@@ -100,6 +100,129 @@ def packet(cols, leds, combat=False, reverse=False):
     return bytes(data)
 
 
+BLOCKS = 10
+BARS = ("health", "power", "cast", "breath", "flight", "target", "foe")
+REGION = (SIZE * BLOCKS, SIZE + 4 * len(BARS))
+
+
+def extras(pixel):
+    """What the addon says beyond the mood colour. pixel(x, y) gives (r, g, b).
+
+    Returns None for an older addon, whose corner holds only three blocks.
+    """
+    block = [pixel(i * SIZE + SIZE // 2, SIZE // 2) for i in range(BLOCKS)]
+    if not near(block[3], (0, 255, 255)):
+        return None
+    out = {}
+    for row, name in enumerate(BARS):
+        y = SIZE + row * 4 + 2
+        lit = [p for p in (pixel(x, y) for x in range(REGION[0])) if max(p) > 100]
+        out[name] = len(lit) / REGION[0]
+        out[name + "_color"] = tuple(lit[0]) if lit else (0, 0, 0)
+    flags, alert, cast, timers, gauges = block[4], block[5], block[6], block[7], block[8]
+    fight = block[9]
+    out["targeting"] = fight[0] > 128
+    out["foe_casting"] = fight[1] > 128
+    out["sweep"] = "start" if fight[2] > 190 else "won" if fight[2] > 80 else None
+    out["resting"] = flags[0] > 128
+    out["ghost"] = flags[1] > 128
+    out["mounted"] = flags[2] if flags[2] > 100 else 0
+    out["alert"] = tuple(alert) if max(alert) > 100 else None
+    out["casting"] = {2: "casting", 1: "landed", 0: "stopped"}[
+        cast.index(max(cast))] if max(cast) > 100 else None
+    out["breathing"] = timers[0] > 128
+    out["flying"] = timers[1] > 128
+    out["flight_known"] = timers[2] > 128
+    out["gauges"] = gauges[0] > 128 and (
+        gauges[1] > 128 or out["health"] < 0.97 or (gauges[2] > 128 and out["power"] < 0.97))
+    return out
+
+
+def scale(color, k):
+    return tuple(max(0, min(255, int(c * k))) for c in color)
+
+
+def scene(x, n, t):
+    """The LED colours for whatever extra is going on, or None to carry on as usual.
+
+    x is what extras() returned, n the number of LEDs, t the time in seconds.
+    """
+    if x["alert"]:
+        k = 0.15 + 0.85 * abs(math.sin(t * 4))
+        return [scale(x["alert"], k)] * n
+    if x["breathing"]:
+        air = x["breath"]
+        low = air < 0.25
+        water = (255, 0, 0) if low else (0, 110, 255)
+        k = (1 if int(t * 8) % 2 else 0.25) if low else 1
+        return [scale(water, k * (0.8 + 0.2 * math.sin(t * 2 + i / 9))) if i < air * n
+                else (0, 0, 8) for i in range(n)]
+    if x["foe_casting"]:
+        filled = x["foe"] * n
+        return [(235, 190, 255) if abs(i - filled) < 2 else (150, 20, 255) if i < filled
+                else (14, 0, 22) for i in range(n)]
+    if x["sweep"]:
+        reach = min(1, x.get("age", 0) / 0.6) * n / 2
+        color = (255, 20, 0) if x["sweep"] == "start" else (0, 255, 90)
+        fade = max(0, min(1, (1.2 - x.get("age", 0)) / 0.5))
+        return [scale(color, fade) if abs(i - (n - 1) / 2) <= reach else (0, 0, 0) for i in range(n)]
+    if x["casting"] == "casting":
+        head = x["cast"] * (n - 1)
+        tail = max(4, n // 4)
+        return [(220, 240, 255) if abs(i - head) < 2
+                else scale((60, 120, 255), 1 - (head - i) / tail) if 0 < head - i < tail
+                else (4, 4, 14) for i in range(n)]
+    if x["casting"] == "landed":
+        return [(200, 230, 255)] * n
+    if x["casting"] == "stopped":
+        return [(255, 0, 0) if int(t * 16) % 2 else (40, 0, 0)] * n
+    if x["ghost"]:
+        return [scale((120, 170, 255), 0.12 + 0.35 * (0.5 + 0.5 * math.sin(t * 1.3 + i / 14))
+                      * (0.5 + 0.5 * math.sin(t * 0.7 - i / 23))) for i in range(n)]
+    if x["flying"]:
+        at = x["flight"] if x["flight_known"] else (t / 8) % 1
+        head = at * (n - 1)
+        return [(255, 220, 120) if abs(i - head) < max(2, n // 60)
+                else (20, 50, 90) if i < head else (4, 10, 24) for i in range(n)]
+    if x["mounted"]:
+        move = t * (x["mounted"] - 100) / 4
+        return [scale((255, 150, 30), max(0.05, math.sin((i - move) / 4)) ** 3) for i in range(n)]
+    if x["targeting"]:
+        foe = x["target"]
+        red = scale((255, 190, 0), 0.6 + 0.4 * math.sin(t * 9)) if foe < 0.2 else (255, 25, 10)
+        if not x["gauges"]:                       # the whole strip is the enemy
+            return [red if i < foe * n else (10, 0, 0) for i in range(n)]
+        half = n // 2                             # you on one end, the enemy on the other
+        out = [(0, 0, 0)] * n
+        for i in range(half):
+            if i < x["health"] * half:
+                out[i] = x["health_color"]
+            if i < foe * half:
+                out[n - 1 - i] = red
+        return out
+    if x["gauges"]:
+        half = n // 2
+        out = [(0, 0, 0)] * n
+        for i in range(half):
+            if i < x["health"] * half:
+                out[i] = x["health_color"]
+            if i < x["power"] * half:
+                out[n - 1 - i] = x["power_color"]
+        return out
+    if x["resting"]:
+        return [scale((255, 90, 10), 0.35 + 0.18 * math.sin(t * 3 + i * 0.9)
+                      + 0.12 * math.sin(t * 7.3 + i * 2.3)) for i in range(n)]
+    return None
+
+
+def frame(colors, reverse=False):
+    """A WLED DRGB packet from one colour per LED."""
+    data = bytearray([2, HOLD])
+    for color in (reversed(colors) if reverse else colors):
+        data += bytes(color)
+    return bytes(data)
+
+
 def post(body):
     req = urllib.request.Request(f"http://{HOST}/json/state", json.dumps(body).encode(),
                                  {"Content-Type": "application/json"})
@@ -120,24 +243,36 @@ def led_count():
 
 def main():
     import mss
-    leds = None
-    if not EFFECTS:
-        try:
-            leds = led_count()
-            post({"on": True})
-        except OSError as e:
-            sys.exit(f"WLED not reachable: {e}")
-        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        leds = led_count()
+        post({"on": True})
+    except OSError as e:
+        sys.exit(f"WLED not reachable: {e}")
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     last = None
     smooth = None
+    swept, since = None, 0
     with getattr(mss, "MSS", getattr(mss, "mss", None))() as sct:
         mon = sct.monitors[1]
-        region = {"left": mon["left"], "top": mon["top"], "width": SIZE * 3, "height": SIZE}
+        region = {"left": mon["left"], "top": mon["top"], "width": REGION[0], "height": REGION[1]}
         print(f"Watching screen, sending to {HOST}. Ctrl+C to stop.")
         while True:
             start = time.monotonic()
             img = sct.grab(region)
             state = decode(*(img.pixel(i * SIZE + SIZE // 2, SIZE // 2) for i in range(3)))
+            # low health and the big moments come first, then the extras, then the screen
+            if state and not takes_over(state):
+                x = extras(img.pixel)
+                if x:
+                    if x["sweep"] != swept:
+                        swept, since = x["sweep"], start
+                    x["age"] = start - since
+                colors = scene(x, leds, start) if x else None
+                if colors:
+                    last, smooth = None, None
+                    udp.sendto(frame(colors, REVERSE), (HOST, UDP_PORT))
+                    time.sleep(max(0, 0.04 - (time.monotonic() - start)))
+                    continue
             mirror = bool(state) and not EFFECTS and not takes_over(state)
             if mirror:
                 last = None
