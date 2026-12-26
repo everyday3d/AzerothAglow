@@ -7,14 +7,16 @@ script reads them off the screen and sends the colour to WLED over its JSON API.
 
 | In game | Strip |
 |---|---|
-| Out of combat | A colour for your zone, teal if it has none |
-| Combat | Red |
-| Health under 35% | Breathing red |
-| Dead or ghost | Dim red |
-| Level up | Gold flash |
-| Boss kill | Purple flash |
-| Legendary loot | Orange flash |
-| `/wled` | 5 second green test flash |
+| Out of combat | Slow waves in your zone's colour, teal if it has none |
+| Combat | Red scanner |
+| Health under 35% | Red heartbeat |
+| Dead or ghost | Slow dim red breathing |
+| Level up | Gold fireworks |
+| Boss kill | Purple theater chase |
+| Legendary loot | Orange twinkle |
+| `/wled` | 5 second green wipe, as a test |
+
+The effects are set in `azeroth_aglow.py` (WLED effect number and speed).
 
 ## Install
 
