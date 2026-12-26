@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: Azeroth Aglow
+## Notes: Paints status pixels for a WLED strip
+## Version: 1.0
+AzerothAglow.lua
