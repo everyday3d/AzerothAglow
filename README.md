@@ -5,6 +5,12 @@ Makes a WLED strip react to World of Warcraft: Forever.
 The addon paints three small squares in the top-left corner of the game. The Python
 script reads them off the screen and sends the colour to WLED over its JSON API.
 
+By default the strip mirrors the colours on screen, left to right, with a red tint
+in combat. Low health, level up, boss kill, legendary loot and `/wled` take it over
+with an effect. Add `--reverse` if left and right come out swapped.
+
+With `--effects` the strip shows these instead of the screen:
+
 | In game | Strip |
 |---|---|
 | Out of combat | Slow waves in your zone's colour, teal if it has none |
