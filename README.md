@@ -43,6 +43,9 @@ py -m pip install mss
 It is the address you type into a browser to open your strip's WLED page, such as
 `192.168.0.50`. The WLED app and your router's device list show it too.
 
+You type it at the end of the command below. You do not need to count your lights: the
+script asks WLED.
+
 ## 5. Run it
 
 In PowerShell, using your own address:
@@ -53,6 +56,25 @@ py C:\AzerothAglow\azeroth_aglow.py 192.168.0.50
 
 Leave that window open while you play. Type `/wled` in game: the strip wipes green for
 5 seconds. Press Ctrl+C in the window to stop.
+
+## 6. Check which end your strip starts at
+
+The strip's first light is usually at the end wired to the controller. As you sit at your
+screen:
+
+- **Starts on your left:** nothing to add.
+- **Starts on your right:** add `--reverse` to the command:
+
+```powershell
+py C:\AzerothAglow\azeroth_aglow.py 192.168.0.50 --reverse
+```
+
+Not sure? Run it without, then turn your character so something bright is on the left of
+the screen. If the right end of the strip lights up, add `--reverse`.
+
+The screen is mapped along the strip from one end to the other, so it suits a strip in a
+straight line. A strip wrapped around the monitor won't line up with each side. The script
+reads how many lights you have from WLED.
 
 | Add to the command | What it does |
 |---|---|
