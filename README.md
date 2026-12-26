@@ -1,45 +1,89 @@
+<p align="center"><img src="docs/logo.png" alt="Azeroth Aglow" width="320"></p>
+
 # Azeroth Aglow
 
-Makes a WLED strip react to World of Warcraft: Forever.
+Your WLED light strip plays along with World of Warcraft: Forever. It mirrors the
+colours on your screen, turns reddish in combat, and reacts to low health, level ups,
+boss kills and legendary loot.
 
-The addon paints three small squares in the top-left corner of the game. The Python
-script reads them off the screen and sends the colour to WLED over its JSON API.
+It comes in two parts, and you need both:
 
-By default the strip mirrors the colours on screen, left to right, with a red tint
-in combat. Low health, level up, boss kill, legendary loot and `/wled` take it over
-with an effect. Add `--reverse` if left and right come out swapped.
+- **the addon**, which shows the game's state as three tiny squares in the top-left corner
+- **the script**, a small Python program that reads your screen and talks to WLED
 
-With `--effects` the strip shows these instead of the screen:
+## What you need
+
+- World of Warcraft: Forever on Windows
+- A light strip running [WLED](https://kno.wled.ge/), on the same network as your PC
+
+## 1. Install the addon
+
+Install **Azeroth Aglow** with the CurseForge app. Or copy the `AzerothAglow` folder into
+`World of Warcraft\_forever_\Interface\AddOns`. Then restart the game.
+
+## 2. Install Python
+
+Download Python 3 from [python.org](https://www.python.org/downloads/) and run the
+installer. Tick **Add python.exe to PATH**.
+
+## 3. Get the script
+
+[**Download AzerothAglow-script.zip**](https://github.com/everyday3d/AzerothAglow/releases/latest/download/AzerothAglow-script.zip)
+and unzip it somewhere easy, for example `C:\AzerothAglow`.
+
+Open PowerShell (press Start, type `powershell`, press Enter) and install the one
+package the script needs:
+
+```powershell
+py -m pip install mss
+```
+
+## 4. Find your WLED address
+
+It is the address you type into a browser to open your strip's WLED page, such as
+`192.168.0.50`. The WLED app and your router's device list show it too.
+
+## 5. Run it
+
+In PowerShell, using your own address:
+
+```powershell
+py C:\AzerothAglow\azeroth_aglow.py 192.168.0.50
+```
+
+Leave that window open while you play. Type `/wled` in game: the strip wipes green for
+5 seconds. Press Ctrl+C in the window to stop.
+
+| Add to the command | What it does |
+|---|---|
+| `--reverse` | Flips the strip, if left and right come out swapped |
+| `--effects` | A colour for your zone and WLED effects, instead of mirroring the screen |
+
+## What the strip does
+
+While mirroring (the normal mode), the strip follows your screen from left to right,
+with a red tint in combat. These take it over:
 
 | In game | Strip |
 |---|---|
-| Out of combat | Slow waves in your zone's colour, teal if it has none |
-| Combat | Red scanner |
 | Health under 35% | Red heartbeat |
-| Dead or ghost | Slow dim red breathing |
 | Level up | Gold fireworks |
 | Boss kill | Purple theater chase |
 | Legendary loot | Orange twinkle |
-| `/wled` | 5 second green wipe, as a test |
+| `/wled` | Green wipe |
 
-The effects are set in `azeroth_aglow.py` (WLED effect number and speed).
+With `--effects` it also shows slow waves in your zone's colour out of combat, a red
+scanner in combat, and slow dim red breathing while you are dead.
 
-## Install
+## If nothing happens
 
-1. Copy the `AzerothAglow` folder into `World of Warcraft\_forever_\Interface\AddOns`.
-2. Restart the game.
-3. Install Python 3, then:
-
-```powershell
-py -m pip install -r requirements.txt
-py azeroth_aglow.py <your WLED address>
-```
-
-Without an address the script tries `wled.local`. Press Ctrl+C to stop it.
+- **"WLED not reachable"**: the address is wrong, or the strip is on another network.
+- **Nothing is printed and nothing changes**: the script can't see the three squares. Run
+  the game full screen or maximised on your main monitor, with the UI showing.
+- **`py` is not recognised**: install Python again from python.org.
 
 ## Limits
 
-- Windows screen capture of the main monitor. The game must fill it, so the squares
-  sit in its top-left corner.
-- Hiding the UI (Alt+Z) leaves the strip on its last colour.
-- Zone colours are matched on English zone names.
+- The script watches your main monitor only.
+- Hiding the UI (Alt+Z) stops the mirroring.
+- Zone colours in `--effects` mode are matched on English zone names.
