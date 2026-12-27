@@ -241,8 +241,41 @@ def led_count():
         return min(json.load(r)["leds"]["count"], 490)   # DRGB limit
 
 
+class Screen:
+    """The screen grabber, which waits and starts over when Windows refuses a grab: a locked or sleeping
+    screen, a permission prompt or a change of display mode all do that for a moment."""
+
+    def __init__(self, make, error):
+        self.make, self.error = make, error
+        self.sct = make()
+
+    def grab(self, region):
+        waiting = False
+        while True:
+            try:
+                if self.sct is None:
+                    self.sct = self.make()
+                img = self.sct.grab(region)
+            except self.error:
+                if not waiting:
+                    print("Windows would not let me read the screen. Waiting for it to come back.")
+                    waiting = True
+                if self.sct is not None:
+                    try:
+                        self.sct.close()
+                    except Exception:       # it is being thrown away either way
+                        pass
+                    self.sct = None
+                time.sleep(1)
+                continue
+            if waiting:
+                print("The screen is back.")
+            return img
+
+
 def main():
     import mss
+    from mss.exception import ScreenShotError
     try:
         leds = led_count()
         post({"on": True})
@@ -252,46 +285,46 @@ def main():
     last = None
     smooth = None
     swept, since = None, 0
-    with getattr(mss, "MSS", getattr(mss, "mss", None))() as sct:
-        mon = sct.monitors[1]
-        region = {"left": mon["left"], "top": mon["top"], "width": REGION[0], "height": REGION[1]}
-        print(f"Watching screen, sending to {HOST}. Ctrl+C to stop.")
-        while True:
-            start = time.monotonic()
-            img = sct.grab(region)
-            state = decode(*(img.pixel(i * SIZE + SIZE // 2, SIZE // 2) for i in range(3)))
-            # low health and the big moments come first, then the extras, then the screen
-            if state and not takes_over(state):
-                x = extras(img.pixel)
-                if x:
-                    if x["sweep"] != swept:
-                        swept, since = x["sweep"], start
-                    x["age"] = start - since
-                colors = scene(x, leds, start) if x else None
-                if colors:
-                    last, smooth = None, None
-                    udp.sendto(frame(colors, REVERSE), (HOST, UDP_PORT))
-                    time.sleep(max(0, 0.04 - (time.monotonic() - start)))
-                    continue
-            mirror = bool(state) and not EFFECTS and not takes_over(state)
-            if mirror:
-                last = None
-                full = sct.grab(mon)
-                new = columns(full.raw, full.width, full.height)
-                smooth = new if smooth is None else [
-                    tuple(o * 0.5 + n * 0.5 for o, n in zip(a, b)) for a, b in zip(smooth, new)]
-                udp.sendto(packet(smooth, leds, state[0] == COMBAT, REVERSE), (HOST, UDP_PORT))
+    screen = Screen(getattr(mss, "MSS", getattr(mss, "mss", None)), ScreenShotError)
+    mon = screen.sct.monitors[1]
+    region = {"left": mon["left"], "top": mon["top"], "width": REGION[0], "height": REGION[1]}
+    print(f"Watching screen, sending to {HOST}. Ctrl+C to stop.")
+    while True:
+        start = time.monotonic()
+        img = screen.grab(region)
+        state = decode(*(img.pixel(i * SIZE + SIZE // 2, SIZE // 2) for i in range(3)))
+        # low health and the big moments come first, then the extras, then the screen
+        if state and not takes_over(state):
+            x = extras(img.pixel)
+            if x:
+                if x["sweep"] != swept:
+                    swept, since = x["sweep"], start
+                x["age"] = start - since
+            colors = scene(x, leds, start) if x else None
+            if colors:
+                last, smooth = None, None
+                udp.sendto(frame(colors, REVERSE), (HOST, UDP_PORT))
                 time.sleep(max(0, 0.04 - (time.monotonic() - start)))
                 continue
-            if state and state != last:
-                try:
-                    send(*state)
-                    last = state
-                    print("->", state)
-                except OSError as e:
-                    print("WLED not reachable:", e)
-                    time.sleep(2)
-            time.sleep(0.1)
+        mirror = bool(state) and not EFFECTS and not takes_over(state)
+        if mirror:
+            last = None
+            full = screen.grab(mon)
+            new = columns(full.raw, full.width, full.height)
+            smooth = new if smooth is None else [
+                tuple(o * 0.5 + n * 0.5 for o, n in zip(a, b)) for a, b in zip(smooth, new)]
+            udp.sendto(packet(smooth, leds, state[0] == COMBAT, REVERSE), (HOST, UDP_PORT))
+            time.sleep(max(0, 0.04 - (time.monotonic() - start)))
+            continue
+        if state and state != last:
+            try:
+                send(*state)
+                last = state
+                print("->", state)
+            except OSError as e:
+                print("WLED not reachable:", e)
+                time.sleep(2)
+        time.sleep(0.1)
 
 
 if __name__ == "__main__":

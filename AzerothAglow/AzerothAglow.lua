@@ -383,43 +383,117 @@ z:SetScript("OnEvent", function(_, event)
   held = mine
 end)
 
--- /wled: the tick boxes
+-- /wled: the options window, laid out like BoxerUI's: headings, and a switch for each thing with what it does under it
 local window
+local GROUPS = { -- column, heading, the options under it
+  { 1, "In a fight", { "cast", "gauges", "target", "foecast", "sweep", "aggro" } },
+  { 2, "Out in the world", { "flight", "mount", "breath", "ghost" } },
+  { 2, "Around town", { "inn", "alerts" } },
+}
+
 local function options()
   if window then window:SetShown(not window:IsShown()) return end
+  local c = BoxerUIAccent or { 0.31, 0.82, 0.77 } -- BoxerUI's theme where it is installed
+  local function paintIn(parent, layer, r, g, b, a)
+    local t = parent:CreateTexture(nil, layer)
+    t:SetColorTexture(r, g, b, a)
+    return t
+  end
+  local function words(parent, font, text, x, y, width)
+    local f = parent:CreateFontString(nil, "OVERLAY", font)
+    f:SetPoint("TOPLEFT", x, y)
+    if width then f:SetWidth(width); f:SetJustifyH("LEFT"); f:SetJustifyV("TOP") end
+    f:SetText(text)
+    return f
+  end
+
   window = CreateFrame("Frame", "AzerothAglowOptions", UIParent)
-  window:SetSize(430, 76 + #OPTIONS * 28)
+  window:SetSize(800, 542)
   window:SetPoint("CENTER")
   window:SetFrameStrata("DIALOG")
   window:EnableMouse(true)
   window:SetMovable(true)
+  window:SetClampedToScreen(true)
   window:RegisterForDrag("LeftButton")
   window:SetScript("OnDragStart", window.StartMoving)
   window:SetScript("OnDragStop", window.StopMovingOrSizing)
-  local bg = window:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints()
-  bg:SetColorTexture(0.03, 0.06, 0.09, 0.96)
-  local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", 14, -12)
-  title:SetText("Azeroth Aglow")
-  local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT")
-  for i, o in ipairs(OPTIONS) do
-    local box = CreateFrame("CheckButton", nil, window, "UICheckButtonTemplate")
-    box:SetSize(24, 24)
-    box:SetPoint("TOPLEFT", 12, -12 - i * 28)
-    box:SetChecked(on(o[1]))
-    box:SetScript("OnClick", function(self)
-      AzerothAglowDB = AzerothAglowDB or {}
-      AzerothAglowDB[o[1]] = self:GetChecked() and true or false
-    end)
-    local label = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("LEFT", box, "RIGHT", 4, 0)
-    label:SetText(o[2])
+  if UISpecialFrames then local n, sc = "AzerothAglowOptions", securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end -- so Esc closes it without tainting
+  paintIn(window, "BACKGROUND", c[1], c[2], c[3], 0.8):SetAllPoints()
+  local bg = paintIn(window, "BORDER", 0.04, 0.045, 0.065, 0.98)
+  bg:SetPoint("TOPLEFT", 1, -1); bg:SetPoint("BOTTOMRIGHT", -1, 1)
+
+  local head = paintIn(window, "ARTWORK", c[1], c[2], c[3], 0.10)
+  head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(72)
+  for i, s in ipairs({ { 10, 200, 0.22 }, { 24, 140, 0.16 }, { 38, 180, 0.11 }, { 52, 100, 0.08 }, { 64, 150, 0.05 } }) do
+    local stripe = paintIn(window, "ARTWORK", c[1], c[2], c[3], s[3])
+    stripe:SetPoint("TOPRIGHT", -46 - i * 9, -s[1]); stripe:SetSize(s[2], 3)
   end
-  local foot = window:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  foot:SetPoint("BOTTOMLEFT", 14, 12)
-  foot:SetText("/wled test turns the strip green for five seconds.")
+  local edge = paintIn(window, "ARTWORK", c[1], c[2], c[3], 1)
+  edge:SetPoint("TOPLEFT", 1, -1); edge:SetSize(4, 72)
+  local icon = window:CreateTexture(nil, "OVERLAY")
+  icon:SetSize(48, 48); icon:SetPoint("TOPLEFT", 16, -12)
+  icon:SetTexture("Interface\\Icons\\Spell_Fire_MasterOfElements")
+  icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  words(window, "GameFontNormalHuge", "Azeroth Aglow", 76, -16):SetTextColor(c[1], c[2], c[3])
+  words(window, "GameFontHighlightSmall", "What the light strip does while you play.", 76, -46)
+  local rule = paintIn(window, "ARTWORK", c[1], c[2], c[3], 0.5)
+  rule:SetPoint("TOPLEFT", 1, -73); rule:SetPoint("TOPRIGHT", -1, -73); rule:SetHeight(1)
+
+  local close = CreateFrame("Button", nil, window)
+  close:SetSize(24, 24); close:SetPoint("TOPRIGHT", -12, -12)
+  paintIn(close, "BACKGROUND", 0, 0, 0, 0.45):SetAllPoints()
+  paintIn(close, "HIGHLIGHT", 0.9, 0.25, 0.25, 0.5):SetAllPoints()
+  local cross = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  cross:SetPoint("CENTER"); cross:SetText("X")
+  close:SetScript("OnClick", function() window:Hide() end)
+
+  local text = {}
+  for _, o in ipairs(OPTIONS) do text[o[1]] = o[2] end
+  local at = { -88, -88 }
+  for _, group in ipairs(GROUPS) do
+    local col, x = group[1], 16 + (group[1] - 1) * 392
+    local title = words(window, "GameFontNormal", group[2], x, at[col])
+    title:SetTextColor(c[1], c[2], c[3])
+    local line = paintIn(window, "ARTWORK", c[1], c[2], c[3], 0.25)
+    line:SetPoint("LEFT", title, "RIGHT", 8, 0); line:SetPoint("RIGHT", window, "TOPLEFT", x + 376, 0); line:SetHeight(1)
+    at[col] = at[col] - 24
+    for _, key in ipairs(group[3]) do
+      local name, what = text[key]:match("^(.-): (.+)$")
+      local row = CreateFrame("Button", nil, window)
+      row:SetSize(376, 52); row:SetPoint("TOPLEFT", x, at[col])
+      paintIn(row, "BACKGROUND", 1, 1, 1, 0.04):SetAllPoints()
+      paintIn(row, "HIGHLIGHT", c[1], c[2], c[3], 0.10):SetAllPoints()
+      words(row, "GameFontHighlight", name, 10, -8)
+      words(row, "GameFontDisableSmall", what:sub(1, 1):upper() .. what:sub(2), 10, -25, 300)
+      local track = paintIn(row, "ARTWORK", 1, 1, 1, 0.15)
+      track:SetSize(40, 18); track:SetPoint("RIGHT", -10, 0)
+      local knob = paintIn(row, "OVERLAY", 0.92, 0.94, 0.96, 1)
+      knob:SetSize(14, 14)
+      local function draw()
+        local lit = on(key)
+        if lit then track:SetColorTexture(c[1], c[2], c[3], 0.85) else track:SetColorTexture(1, 1, 1, 0.15) end
+        knob:ClearAllPoints()
+        if lit then knob:SetPoint("RIGHT", track, "RIGHT", -2, 0) else knob:SetPoint("LEFT", track, "LEFT", 2, 0) end
+      end
+      row:SetScript("OnClick", function()
+        AzerothAglowDB = AzerothAglowDB or {}
+        AzerothAglowDB[key] = not on(key)
+        draw()
+      end)
+      draw()
+      at[col] = at[col] - 56
+    end
+    at[col] = at[col] - 8
+  end
+
+  local test = CreateFrame("Button", nil, window)
+  test:SetSize(160, 28); test:SetPoint("BOTTOMRIGHT", -16, 14)
+  paintIn(test, "BACKGROUND", c[1], c[2], c[3], 0.22):SetAllPoints()
+  paintIn(test, "HIGHLIGHT", c[1], c[2], c[3], 0.2):SetAllPoints()
+  local label = test:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  label:SetPoint("CENTER"); label:SetText("Test the strip")
+  test:SetScript("OnClick", function() doFlash({ 0, 255, 0 }, 5) end)
+  words(window, "GameFontDisableSmall", "The test turns the strip green for five seconds (/wled test).", 16, -516)
 end
 
 SLASH_AZEROTHAGLOW1 = "/wled"
