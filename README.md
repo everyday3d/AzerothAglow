@@ -130,3 +130,9 @@ scanner in combat, and slow dim red breathing while you are dead.
 - The script watches your main monitor only.
 - Hiding the UI (Alt+Z) stops the mirroring.
 - Zone colours in `--effects` mode are matched on English zone names.
+
+## Get BoxerUI
+
+[![BoxerUI: the all-in-one UI](https://raw.githubusercontent.com/everyday3d/BoxerUI/main/art/header.png)](https://www.curseforge.com/wow/addons/boxerui)
+
+**[BoxerUI](https://www.curseforge.com/wow/addons/boxerui)** is our all-in-one UI: one download, one glass look, one very good boxer.
