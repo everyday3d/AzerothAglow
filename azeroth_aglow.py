@@ -273,26 +273,41 @@ class Screen:
             return img
 
 
-def main():
+def wake():
+    """Switch the strip on. Done when the addon shows up, not before, so starting the program leaves the lights alone."""
+    try:
+        post({"on": True})
+        return True
+    except OSError as e:
+        print("WLED not reachable:", e)
+        return False
+
+
+def main(stop=None):
+    """stop is a threading.Event the tray program sets to end the loop."""
     import mss
     from mss.exception import ScreenShotError
     try:
         leds = led_count()
-        post({"on": True})
     except OSError as e:
         sys.exit(f"WLED not reachable: {e}")
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     last = None
     smooth = None
     swept, since = None, 0
+    awake = False
     screen = Screen(getattr(mss, "MSS", getattr(mss, "mss", None)), ScreenShotError)
     mon = screen.sct.monitors[1]
     region = {"left": mon["left"], "top": mon["top"], "width": REGION[0], "height": REGION[1]}
     print(f"Watching screen, sending to {HOST}. Ctrl+C to stop.")
-    while True:
+    while not (stop and stop.is_set()):
         start = time.monotonic()
         img = screen.grab(region)
         state = decode(*(img.pixel(i * SIZE + SIZE // 2, SIZE // 2) for i in range(3)))
+        if not state:
+            awake, last = False, None
+        elif not awake:
+            awake = wake()
         # low health and the big moments come first, then the extras, then the screen
         if state and not takes_over(state):
             x = extras(img.pixel)

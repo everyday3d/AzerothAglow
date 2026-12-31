@@ -9,7 +9,7 @@ boss kills and legendary loot.
 It comes in two parts, and you need both:
 
 - **the addon**, which shows the game's state as a small patch of coloured squares in the top-left corner
-- **the script**, a small Python program that reads your screen and talks to WLED
+- **the app** (`AzerothAglow.exe`), which reads your screen and talks to WLED. No Python needed
 
 ## What you need
 
@@ -21,12 +21,42 @@ It comes in two parts, and you need both:
 Install **Azeroth Aglow** with the CurseForge app. Or copy the `AzerothAglow` folder into
 `World of Warcraft\_forever_\Interface\AddOns`. Then restart the game.
 
-## 2. Install Python
+## 2. Get the app
+
+[**Download AzerothAglow.exe**](https://github.com/everyday3d/AzerothAglow/releases/latest/download/AzerothAglow.exe),
+put it anywhere you like and double-click it.
+
+Windows may say **"Windows protected your PC"**, because the app is not code-signed. Choose
+**More info**, then **Run anyway**. The full source is here if you would rather read it first.
+
+The app looks for your WLED strip on your home network. If it finds one it just uses it; if it
+finds several, or none, it asks you which.
+
+## 3. Play
+
+It sits by the clock. Right-click its icon to:
+
+- say the strip starts on your right
+- use zone effects instead of your screen's colours
+- start it with Windows
+- choose a different strip
+- quit
+
+Type `/wled` in game: the strip wipes green for 5 seconds.
+
+It keeps its settings and a log in `%APPDATA%\AzerothAglow`.
+
+## Running the Python script instead
+
+If you would rather run the script than the app, this is how. The app's tray menu does what the
+command line options below do.
+
+### Install Python
 
 Download Python 3 from [python.org](https://www.python.org/downloads/) and run the
 installer. Tick **Add python.exe to PATH**.
 
-## 3. Get the script
+### Get the script
 
 [**Download AzerothAglow-script.zip**](https://github.com/everyday3d/AzerothAglow/releases/latest/download/AzerothAglow-script.zip)
 and unzip it somewhere easy, for example `C:\AzerothAglow`.
@@ -38,7 +68,7 @@ package the script needs:
 py -m pip install mss
 ```
 
-## 4. Find your WLED address
+### Find your WLED address
 
 It is the address you type into a browser to open your strip's WLED page, such as
 `192.168.0.50`. The WLED app and your router's device list show it too.
@@ -46,7 +76,7 @@ It is the address you type into a browser to open your strip's WLED page, such a
 You type it at the end of the command below. You do not need to count your lights: the
 script asks WLED.
 
-## 5. Run it
+### Run it
 
 In PowerShell, using your own address:
 
@@ -57,7 +87,7 @@ py C:\AzerothAglow\azeroth_aglow.py 192.168.0.50
 Leave that window open while you play. Type `/wled` in game: the strip wipes green for
 5 seconds. Press Ctrl+C in the window to stop.
 
-## 6. Check which end your strip starts at
+## Which end your strip starts at
 
 The strip's first light is usually at the end wired to the controller. As you sit at your
 screen:
@@ -95,7 +125,7 @@ Type `/wled` for a window of tick boxes. `/wled test` turns the strip green for 
 | Fight start and end | A red sweep out from the middle as you pull, a green one when you come out alive |
 | Aggro warning | An orange flash when something turns on you while you are in a group |
 
-The addon and the script have to be the same version for these.
+The addon and the app (or script) have to be the same version for these.
 
 | Add to the command | What it does |
 |---|---|
@@ -130,6 +160,15 @@ scanner in combat, and slow dim red breathing while you are dead.
 - The script watches your main monitor only.
 - Hiding the UI (Alt+Z) stops the mirroring.
 - Zone colours in `--effects` mode are matched on English zone names.
+
+## Source code
+
+All rights reserved. The source is here for anyone to read; please don't copy or redistribute it. See [LICENSE](LICENSE).
+
+- `azeroth_aglow.py`: reads the screen and drives the strip
+- `azeroth_aglow_app.py`: the tray app around it
+- `AzerothAglow/`: the addon
+ build the exe yourself: `py -m pip install pyinstaller mss pillow`, then `.\tools\build_exe.ps1`.
 
 ## Get BoxerUI
 
