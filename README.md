@@ -26,8 +26,8 @@ Install **Azeroth Aglow** with the CurseForge app. Or copy the `AzerothAglow` fo
 [**Download AzerothAglow.exe**](https://github.com/everyday3d/AzerothAglow/releases/latest/download/AzerothAglow.exe),
 put it anywhere you like and double-click it.
 
-Windows may say **"Windows protected your PC"**, because the app is not code-signed. Choose
-**More info**, then **Run anyway**. The full source is here if you would rather read it first.
+**Expect a blue warning box.** We are a small developer and our app is new and not code-signed, so Windows will likely say
+**"Windows protected your PC"**. Click **More info**, then **Run anyway**. The full source is here if you would rather read it first.
 
 The app looks for your WLED strip on your home network. If it finds one it just uses it; if it
 finds several, or none, it asks you which.
