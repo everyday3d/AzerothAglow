@@ -124,6 +124,9 @@ Type `/wled` for a window of tick boxes. `/wled test` turns the strip green for 
 | Enemy casting | A purple bar fills while your target casts |
 | Fight start and end | A red sweep out from the middle as you pull, a green one when you come out alive |
 | Aggro warning | An orange flash when something turns on you while you are in a group |
+| Kick now | A fast white strobe when your target is casting and your interrupt is ready |
+| Group health | Off until you tick it. In a party the strip splits into a piece for each of you, filled to their health: green, then amber, then blinking red. It shows in a fight or when someone is hurt |
+| Loot colours | A short flash in green, blue or purple for what you just picked up |
 
 The addon and the app (or script) have to be the same version for these.
 

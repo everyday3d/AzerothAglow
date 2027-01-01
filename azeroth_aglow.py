@@ -101,7 +101,8 @@ def packet(cols, leds, combat=False, reverse=False):
 
 
 BLOCKS = 10
-BARS = ("health", "power", "cast", "breath", "flight", "target", "foe")
+BARS = ("health", "power", "cast", "breath", "flight", "target", "foe",
+        "sign", "arm", "cool", "party1", "party2", "party3", "party4", "party5")
 REGION = (SIZE * BLOCKS, SIZE + 4 * len(BARS))
 
 
@@ -119,6 +120,19 @@ def extras(pixel):
         lit = [p for p in (pixel(x, y) for x in range(REGION[0])) if max(p) > 100]
         out[name] = len(lit) / REGION[0]
         out[name + "_color"] = tuple(lit[0]) if lit else (0, 0, 0)
+    # an addon before 1.4 has no "sign" row: what is under its corner is just the game
+    sign = out["sign_color"]
+    new = out["sign"] > 0.9 and (near(sign, (255, 0, 255)) or near(sign, (255, 255, 0)))
+    out["kick"] = new and out["arm"] > 0.9 and out["cool"] < 0.03
+    party = [(out["party%d" % i], out["party%d_color" % i]) for i in range(1, 6)]
+    party = [(share, colour) for share, colour in party if new and share > 0]
+    out["group"] = []
+    for share, (r, g, b) in party:
+        state = "dead" if r > 150 and g < 100 else "away" if r > 80 and g > 80 and b > 80 else "alive"
+        out["group"].append((state, share))
+    hurt = any(state != "alive" or share < 0.97 for state, share in out["group"])
+    if len(out["group"]) < 2 or not (near(sign, (255, 255, 0)) or hurt):
+        out["group"] = []
     flags, alert, cast, timers, gauges = block[4], block[5], block[6], block[7], block[8]
     fight = block[9]
     out["targeting"] = fight[0] > 128
@@ -142,11 +156,33 @@ def scale(color, k):
     return tuple(max(0, min(255, int(c * k))) for c in color)
 
 
+def party_scene(group, n, t):
+    """The strip in a piece for each member, you first: filled to their health, green to red, blinking when low."""
+    out = [(0, 0, 0)] * n
+    k = len(group)
+    for i, (state, share) in enumerate(group):
+        start, end = i * n // k, (i + 1) * n // k - (1 if i < k - 1 else 0)    # a dark LED between pieces
+        size = end - start
+        for j in range(size):
+            if state == "dead":
+                out[start + j] = (60, 0, 0)
+            elif state == "away":
+                out[start + j] = (20, 20, 20)
+            elif j < share * size:
+                if share < 0.35:
+                    out[start + j] = (255, 0, 0) if int(t * 8) % 2 else (60, 0, 0)
+                else:
+                    out[start + j] = (255, 170, 0) if share < 0.65 else (0, 230, 40)
+    return out
+
+
 def scene(x, n, t):
     """The LED colours for whatever extra is going on, or None to carry on as usual.
 
     x is what extras() returned, n the number of LEDs, t the time in seconds.
     """
+    if x.get("kick"):                             # the one thing that cannot wait
+        return [(255, 255, 255) if int(t * 14) % 2 else (0, 0, 0)] * n
     if x["alert"]:
         k = 0.15 + 0.85 * abs(math.sin(t * 4))
         return [scale(x["alert"], k)] * n
@@ -157,6 +193,8 @@ def scene(x, n, t):
         k = (1 if int(t * 8) % 2 else 0.25) if low else 1
         return [scale(water, k * (0.8 + 0.2 * math.sin(t * 2 + i / 9))) if i < air * n
                 else (0, 0, 8) for i in range(n)]
+    if x.get("group"):                            # a healer who ticked it wants this over their own bars
+        return party_scene(x["group"], n, t)
     if x["foe_casting"]:
         filled = x["foe"] * n
         return [(235, 190, 255) if abs(i - filled) < 2 else (150, 20, 255) if i < filled
